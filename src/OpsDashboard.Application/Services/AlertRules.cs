@@ -1,5 +1,6 @@
 using System.Globalization;
 using OpsDashboard.Domain;
+using AlertMessages = OpsDashboard.Application.ApplicationMessages.Alerts;
 
 namespace OpsDashboard.Application;
 
@@ -14,10 +15,6 @@ internal static class AlertRules
     private const string MissingOrZeroDaysMetric = "missingOrZeroDays";
     private const string RequestsMetric = "requests";
     private const string MessageSeparator = " ";
-    private const string LatencyIncreaseFormat = "p95 latency rose from {0:0} ms to {1:0} ms.";
-    private const string ErrorRateIncreaseFormat = "Error rate rose from {0:0.00}% to {1:0.00}%.";
-    private const string MissingOrZeroDaysFormat = "{0} of the last {1} days had missing data or zero requests.";
-    private const string TrafficDropFormat = "Requests per day fell from {0:N0} to {1:N0}.";
     #endregion
 
     #region Internal Methods
@@ -30,11 +27,11 @@ internal static class AlertRules
             error.Current > error.Baseline * calculations.ErrorRateMultiplier;
         var latencyWorsened = latency.Current > latency.Baseline * calculations.LatencyMultiplier;
         var latencyMessage = latencyWorsened
-            ? string.Format(CultureInfo.CurrentCulture, LatencyIncreaseFormat, latency.Baseline, latency.Current)
+            ? string.Format(CultureInfo.CurrentCulture, AlertMessages.LatencyIncreaseFormat, latency.Baseline, latency.Current)
             : string.Empty;
         if (errorsWorsened)
         {
-            var message = string.Format(CultureInfo.CurrentCulture, ErrorRateIncreaseFormat, error.Baseline, error.Current);
+            var message = string.Format(CultureInfo.CurrentCulture, AlertMessages.ErrorRateIncreaseFormat, error.Baseline, error.Current);
             yield return new(service, Worsening, (message + MessageSeparator + latencyMessage).TrimEnd(),
                 ErrorRateMetric, error.Current, error.Baseline);
         }
@@ -48,13 +45,13 @@ internal static class AlertRules
         var zero = byDay.Count(day => day.All(row => row.HasValidCounts && row.Requests == 0));
         if (missing + zero > 0)
             yield return new(service, PossiblyDown,
-                string.Format(CultureInfo.CurrentCulture, MissingOrZeroDaysFormat, missing + zero, windowLength),
+                string.Format(CultureInfo.CurrentCulture, AlertMessages.MissingOrZeroDaysFormat, missing + zero, windowLength),
                 MissingOrZeroDaysMetric, missing + zero, null);
 
         var traffic = summary.RequestsPerDay;
         if (traffic.Current < traffic.Baseline * calculations.TrafficDropRatio)
             yield return new(service, TrafficDrop,
-                string.Format(CultureInfo.CurrentCulture, TrafficDropFormat, traffic.Baseline, traffic.Current),
+                string.Format(CultureInfo.CurrentCulture, AlertMessages.TrafficDropFormat, traffic.Baseline, traffic.Current),
                 RequestsMetric, traffic.Current, traffic.Baseline);
     }
     #endregion

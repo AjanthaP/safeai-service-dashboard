@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using OpsDashboard.Api;
 using OpsDashboard.Application;
 using OpsDashboard.Infrastructure;
 using Serilog;
@@ -32,7 +33,7 @@ builder.Services.AddRateLimiter(options =>
             PermitLimit = 100, Window = TimeSpan.FromMinutes(1), QueueLimit = 0
         }));
     options.OnRejected = (context, _) => new ValueTask(Results.Problem(
-        title: "Too many requests", statusCode: 429, detail: "Try again after the rate limit window resets.")
+        title: ApiMessages.TooManyRequestsTitle, statusCode: 429, detail: ApiMessages.TooManyRequestsDetail)
         .ExecuteAsync(context.HttpContext));
 });
 
@@ -81,7 +82,7 @@ api.MapGet("/trend", async (HttpRequest request, IDashboardService service, Canc
         _ => (Metric?)null
     };
     return metric is null
-        ? Results.Problem(statusCode: 400, detail: "metric must be errorRate, p95, requests, or cost.")
+        ? Results.Problem(statusCode: 400, detail: ApiMessages.InvalidTrendMetric)
         : await Filter(request, filter => service.Trend(filter, metric.Value, token));
 });
 
@@ -98,7 +99,7 @@ static async Task<IResult> Filter<T>(HttpRequest request, Func<UsageFilter, Task
         if (value is null) return null;
         if (DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
             return date;
-        throw new FormatException($"{key} must be a valid date in YYYY-MM-DD format.");
+        throw new FormatException(string.Format(CultureInfo.CurrentCulture, ApiMessages.InvalidFilterDateFormat, key));
     }
 
     DateOnly? from;
@@ -112,6 +113,6 @@ static async Task<IResult> Filter<T>(HttpRequest request, Func<UsageFilter, Task
     {
         return Results.Problem(statusCode: 400, detail: error.Message);
     }
-    if (from > to) return Results.Problem(statusCode: 400, detail: "from must be on or before to.");
+    if (from > to) return Results.Problem(statusCode: 400, detail: ApiMessages.InvalidDateRange);
     return Results.Ok(await handler(new(Read("service"), Read("region"), from, to, Read("q"))));
 }

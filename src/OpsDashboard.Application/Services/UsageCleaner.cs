@@ -1,5 +1,6 @@
 using System.Globalization;
 using OpsDashboard.Domain;
+using DataIssueMessages = OpsDashboard.Application.ApplicationMessages.DataIssues;
 
 namespace OpsDashboard.Application;
 
@@ -11,23 +12,6 @@ public sealed record CleaningResult(IReadOnlyList<UsageRecord> Records, IReadOnl
 
 public sealed class UsageCleaner(CalculationSettings calculations) : IUsageCleaner
 {
-    #region Constants
-    private const string DuplicateAction = "Dropped copy";
-    private const string DuplicateDetail = "All usage fields matched an earlier row.";
-    private const string ConflictingRowAction = "Kept first row";
-    private const string ConflictingRowDetail = "The later row could not be assigned to a unique missing service with comparable traffic.";
-    private const string RelabelledServiceActionFormat = "Relabelled to {0}";
-    private const string RelabelledServiceDetail = "A unique missing service in the region matched the traffic profile.";
-    private const string NullP95Action = "Excluded from latency";
-    private const string NullP95Detail = "Kept the row for other metrics.";
-    private const string NegativeCostAction = "Excluded from cost";
-    private const string NegativeCostDetailFormat = "Reported cost was {0} USD.";
-    private const string InvalidCountsAction = "Excluded from traffic and error rate";
-    private const string InvalidCountsDetail = "Counts were negative or errors exceeded requests.";
-    private const string IntegerCostAction = "Stored as decimal";
-    private const string IntegerCostDetail = "Cost was supplied as an integer.";
-    #endregion
-
     #region Public Methods
     public CleaningResult Clean(IEnumerable<RawUsage> input)
     {
@@ -42,7 +26,7 @@ public sealed class UsageCleaner(CalculationSettings calculations) : IUsageClean
             if (fingerprints.Add(row with { IntegerCost = false }))
                 unique.Add((row, raw.Service != row.Service));
             else
-                issues.Add(Issue(row, UsageDataIssueType.ExactDuplicate, DuplicateAction, DuplicateDetail));
+                issues.Add(Issue(row, UsageDataIssueType.ExactDuplicate, DataIssueMessages.DuplicateAction, DataIssueMessages.DuplicateDetail));
         }
 
         var rows = unique.Select(entry => entry.Row).ToArray();
@@ -65,29 +49,29 @@ public sealed class UsageCleaner(CalculationSettings calculations) : IUsageClean
                     row.Requests < candidates[0].Value * calculations.RelabelMinimumTrafficRatio ||
                     row.Requests > candidates[0].Value * calculations.RelabelMaximumTrafficRatio)
                 {
-                    issues.Add(Issue(row, UsageDataIssueType.ConflictingRow, ConflictingRowAction, ConflictingRowDetail));
+                    issues.Add(Issue(row, UsageDataIssueType.ConflictingRow, DataIssueMessages.ConflictingRowAction, DataIssueMessages.ConflictingRowDetail));
                     continue;
                 }
 
                 var service = candidates[0].Key.Service;
                 issues.Add(Issue(row, UsageDataIssueType.MislabelledService,
-                    string.Format(CultureInfo.CurrentCulture, RelabelledServiceActionFormat, service), RelabelledServiceDetail));
+                    string.Format(CultureInfo.CurrentCulture, DataIssueMessages.RelabelledServiceActionFormat, service), DataIssueMessages.RelabelledServiceDetail));
                 row = row with { Service = service };
                 retained.Add((row.Date, row.Service, row.Region));
             }
 
             if (row.P95Ms is null)
-                issues.Add(Issue(row, UsageDataIssueType.NullP95, NullP95Action, NullP95Detail));
+                issues.Add(Issue(row, UsageDataIssueType.NullP95, DataIssueMessages.NullP95Action, DataIssueMessages.NullP95Detail));
             if (row.CostUsd < 0)
             {
-                issues.Add(Issue(row, UsageDataIssueType.NegativeCost, NegativeCostAction,
-                    string.Format(CultureInfo.CurrentCulture, NegativeCostDetailFormat, row.CostUsd)));
+                issues.Add(Issue(row, UsageDataIssueType.NegativeCost, DataIssueMessages.NegativeCostAction,
+                    string.Format(CultureInfo.CurrentCulture, DataIssueMessages.NegativeCostDetailFormat, row.CostUsd)));
                 row = row with { CostUsd = null };
             }
             if (row.Requests < 0 || row.Errors < 0 || row.Errors > row.Requests)
-                issues.Add(Issue(row, UsageDataIssueType.InvalidCounts, InvalidCountsAction, InvalidCountsDetail));
+                issues.Add(Issue(row, UsageDataIssueType.InvalidCounts, DataIssueMessages.InvalidCountsAction, DataIssueMessages.InvalidCountsDetail));
             if (row.IntegerCost && row.CostUsd.HasValue)
-                issues.Add(Issue(row, UsageDataIssueType.IntegerCost, IntegerCostAction, IntegerCostDetail));
+                issues.Add(Issue(row, UsageDataIssueType.IntegerCost, DataIssueMessages.IntegerCostAction, DataIssueMessages.IntegerCostDetail));
             records.Add(new(new Service(0, row.Service), new Region(0, row.Region), row.Date,
                 row.Requests, row.Errors, row.P95Ms, row.CostUsd));
         }
