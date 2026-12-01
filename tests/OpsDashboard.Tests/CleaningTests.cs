@@ -14,9 +14,9 @@ public sealed class CleaningTests
     [InlineData("payments-api", " ")]
     public void RejectsBlankServiceOrRegion(string service, string region)
     {
-        Assert.Throws<ArgumentException>(() => new UsageCleaner().Clean([Row with { Service = service, Region = region }]));
+        Assert.Throws<ArgumentException>(() => cleaner.Clean([Row with { Service = service, Region = region }]));
     }
-    private readonly UsageCleaner cleaner = new();
+    private readonly UsageCleaner cleaner = new(TestSettings.Calculations);
 
     [Fact]
     public void NormalizesServiceName()

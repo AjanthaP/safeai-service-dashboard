@@ -50,7 +50,8 @@ public sealed class DashboardTests
     {
         var rows = Days().Where(row => row.Date != Start.AddDays(3))
             .Select(row => row.Date == Start.AddDays(4) ? row with { P95Ms = null } : row);
-        var points = await new DashboardService(new MemoryRepository(rows)).Trend(All, Metric.P95, default);
+        var points = await new DashboardService(new MemoryRepository(rows), TestSettings.Calculations)
+            .Trend(All, Metric.P95, default);
         Assert.Equal(14, points.Length);
         Assert.Null(points[3].Value);
         Assert.Null(points[4].Value);
@@ -59,7 +60,7 @@ public sealed class DashboardTests
     [Fact]
     public async Task AnEmptyFilterReturnsNullKpis()
     {
-        var summary = await new DashboardService(new MemoryRepository(Days()))
+        var summary = await new DashboardService(new MemoryRepository(Days()), TestSettings.Calculations)
             .Summary(All with { Service = "missing" }, default);
         Assert.Equal(new Kpi(null, null, null), summary.RequestsPerDay);
     }
@@ -67,8 +68,30 @@ public sealed class DashboardTests
     [Fact]
     public async Task DaysOutsideAShortSelectedRangeDoNotTriggerMayBeDown()
     {
-        var service = new AlertService(new MemoryRepository(Days()));
+        var service = new AlertService(new MemoryRepository(Days()), TestSettings.Calculations);
         Assert.Empty(await service.Alerts(All with { From = Start.AddDays(11) }, default));
+    }
+
+    [Fact]
+    public async Task HealthAndAlertsUseConfiguredWindowsAndThresholds()
+    {
+        var settings = TestSettings.Calculations with
+        {
+            CurrentWindowDays = 1, BaselineWindowDays = 2, SparklineWindowDays = 3, TrafficDropRatio = 0.8
+        };
+        var rows = Days().Select((row, index) => index switch
+        {
+            13 => row with { Requests = 600 },
+            <= 10 => row with { Requests = 100 },
+            _ => row
+        });
+        var repository = new MemoryRepository(rows);
+        var health = Assert.Single(await new DashboardService(repository, settings).Health(All, default));
+        Assert.Equal(600d, health.Metrics.RequestsPerDay.Current);
+        Assert.Equal(1000d, health.Metrics.RequestsPerDay.Baseline);
+        Assert.Equal(3, health.Sparkline.Length);
+        Assert.Equal("trafficDrop", health.Status);
+        Assert.Equal(health.Status, Assert.Single(await new AlertService(repository, settings).Alerts(All, default)).Kind);
     }
 
     private static IEnumerable<UsageRecord> Days() => Enumerable.Range(0, 14)
@@ -76,7 +99,7 @@ public sealed class DashboardTests
             Start.AddDays(index), 1000, 5, 100, 10));
 
     private static Task<Alert[]> Evaluate(IEnumerable<UsageRecord> rows) =>
-        new AlertService(new MemoryRepository(rows)).Alerts(All, default);
+        new AlertService(new MemoryRepository(rows), TestSettings.Calculations).Alerts(All, default);
 
     private sealed class MemoryRepository(IEnumerable<UsageRecord> rows) : IUsageRepository
     {

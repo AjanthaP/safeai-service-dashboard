@@ -27,7 +27,7 @@ public sealed record ServiceHealth(string Service, string Region, string Status,
 
 public enum Metric { ErrorRate, P95, Requests, Cost }
 
-public sealed class DashboardService(IUsageRepository repository) : IDashboardService
+public sealed class DashboardService(IUsageRepository repository, CalculationSettings calculations) : IDashboardService
 {
     #region Constants
     private const string HealthyStatus = "healthy";
@@ -37,7 +37,7 @@ public sealed class DashboardService(IUsageRepository repository) : IDashboardSe
     public async Task<Summary> Summary(UsageFilter filter, CancellationToken token)
     {
         var rows = await repository.Usage(filter, token);
-        return Compare(rows, Latest(rows));
+        return Compare(rows, Latest(rows), calculations);
     }
 
     public async Task<Point[]> Trend(UsageFilter filter, Metric metric, CancellationToken token)
@@ -52,17 +52,18 @@ public sealed class DashboardService(IUsageRepository repository) : IDashboardSe
         var rows = await repository.Usage(filter, token);
         var end = Latest(rows);
         if (end is null) return [];
+        var alertStart = WindowStart(filter, rows, end.Value, calculations.CurrentWindowDays);
+        var sparklineStart = WindowStart(filter, rows, end.Value, calculations.SparklineWindowDays);
         return rows.GroupBy(row => (Service: row.Service.Name, Region: row.Region.Code)).OrderBy(group => group.Key.Service)
             .Select(group =>
             {
                 var serviceRows = group.ToArray();
-                var summary = Compare(serviceRows, end);
-                var status = AlertRules.Evaluate(group.Key.Service, serviceRows, WindowStart(filter, rows, end.Value), end.Value, summary)
+                var summary = Compare(serviceRows, end, calculations);
+                var status = AlertRules.Evaluate(group.Key.Service, serviceRows, alertStart, end.Value, summary, calculations)
                     .OrderBy(alert => alert.Kind switch { AlertRules.PossiblyDown => 0, AlertRules.Worsening => 1, _ => 2 })
                     .FirstOrDefault()?.Kind ?? HealthyStatus;
                 return new ServiceHealth(group.Key.Service, group.Key.Region, status, summary,
-                    Series(serviceRows, AtLeast(filter.From ?? rows.Min(row => row.Date), DaysBefore(end.Value, 13)),
-                        end.Value, Metric.ErrorRate));
+                    Series(serviceRows, sparklineStart, end.Value, Metric.ErrorRate));
             }).ToArray();
     }
     #endregion

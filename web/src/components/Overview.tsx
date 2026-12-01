@@ -29,7 +29,7 @@ export function Alerts({ result, select }: { result: Result<Alert[]>; select: (s
 
 export function Overview({ result }: { result: Result<Summary> }) {
   return <section aria-labelledby="overviewTitle">
-    <div className="sectionTitle"><h2 id="overviewTitle">Performance overview</h2><span>Latest 7 days vs. prior days</span></div>
+    <div className="sectionTitle"><h2 id="overviewTitle">Performance overview</h2><span>Current period vs. baseline</span></div>
     <ResultView result={result}>{summary => <div className="kpis">{metrics.map(({ key, metric, label }, index) => {
       const Icon = icons[index];
       return <article className="kpi" key={key}>

@@ -21,12 +21,14 @@ internal static class AlertRules
     #endregion
 
     #region Internal Methods
-    internal static IEnumerable<Alert> Evaluate(string service, UsageRecord[] rows, DateOnly start, DateOnly end, Summary summary)
+    internal static IEnumerable<Alert> Evaluate(string service, UsageRecord[] rows, DateOnly start, DateOnly end,
+        Summary summary, CalculationSettings calculations)
     {
         var error = summary.ErrorRatePct;
         var latency = summary.P95Ms;
-        var errorsWorsened = error.Current > 1 && error.Current > error.Baseline * 2;
-        var latencyWorsened = latency.Current > latency.Baseline * 1.5;
+        var errorsWorsened = error.Current > calculations.MinimumErrorRatePct &&
+            error.Current > error.Baseline * calculations.ErrorRateMultiplier;
+        var latencyWorsened = latency.Current > latency.Baseline * calculations.LatencyMultiplier;
         var latencyMessage = latencyWorsened
             ? string.Format(CultureInfo.CurrentCulture, LatencyIncreaseFormat, latency.Baseline, latency.Current)
             : string.Empty;
@@ -50,7 +52,7 @@ internal static class AlertRules
                 MissingOrZeroDaysMetric, missing + zero, null);
 
         var traffic = summary.RequestsPerDay;
-        if (traffic.Current < traffic.Baseline * .5)
+        if (traffic.Current < traffic.Baseline * calculations.TrafficDropRatio)
             yield return new(service, TrafficDrop,
                 string.Format(CultureInfo.CurrentCulture, TrafficDropFormat, traffic.Baseline, traffic.Current),
                 RequestsMetric, traffic.Current, traffic.Baseline);

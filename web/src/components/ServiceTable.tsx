@@ -8,11 +8,11 @@ import { ResultView } from './ResultView';
 
 export function ServiceTable({ result, select }: { result: Result<ServiceHealth[]>; select: (service: string) => void }) {
   return <section className="panel" aria-labelledby="healthTitle">
-    <div className="panelHeader"><div><h2 id="healthTitle">Service health</h2><p>Latest 7 days vs. baseline by service</p></div></div>
+    <div className="panelHeader"><div><h2 id="healthTitle">Service health</h2><p>Current period vs. baseline by service</p></div></div>
     <ResultView result={result}>{rows => rows.length ? <div className="tableScroll"><table>
       <thead><tr><th scope="col">Service</th><th scope="col">Status</th>
         {metrics.map(item => <th key={item.key} scope="col">{item.label}</th>)}
-        <th scope="col">14-day error rate</th></tr></thead>
+        <th scope="col">Recent error rate</th></tr></thead>
       <tbody>{rows.map(row => <tr key={row.service + '/' + row.region} onClick={() => select(row.service)}>
         <th scope="row"><button className="serviceLink" onClick={event => { event.stopPropagation(); select(row.service); }}>
           {row.service}<ArrowRight size={13} aria-hidden="true"/>

@@ -9,7 +9,7 @@ public sealed record RawUsage(DateOnly Date, string Service, string Region, long
 public sealed record CleaningResult(IReadOnlyList<UsageRecord> Records, IReadOnlyList<DataIssue> Issues);
 #endregion
 
-public sealed class UsageCleaner : IUsageCleaner
+public sealed class UsageCleaner(CalculationSettings calculations) : IUsageCleaner
 {
     #region Constants
     private const string DuplicateAction = "Dropped copy";
@@ -62,7 +62,8 @@ public sealed class UsageCleaner : IUsageCleaner
                     !occupied.Contains((row.Date, profile.Key.Service, row.Region)) &&
                     !retained.Contains((row.Date, profile.Key.Service, row.Region))).ToArray();
                 if (candidates.Length != 1 || candidates[0].Value <= 0 ||
-                    row.Requests < candidates[0].Value * .5 || row.Requests > candidates[0].Value * 2)
+                    row.Requests < candidates[0].Value * calculations.RelabelMinimumTrafficRatio ||
+                    row.Requests > candidates[0].Value * calculations.RelabelMaximumTrafficRatio)
                 {
                     issues.Add(Issue(row, UsageDataIssueType.ConflictingRow, ConflictingRowAction, ConflictingRowDetail));
                     continue;

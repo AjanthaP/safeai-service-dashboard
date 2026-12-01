@@ -11,12 +11,12 @@ import { useAlerts, useDataIssues, useDateRange, useServiceHealth, useSummary, u
 import type { Filters, Metric } from './types';
 import './styles.css';
 
-const empty: Filters = { service: '', region: '', from: '', to: '', q: '' };
+const empty: Filters = { service: '', region: '', from: '', to: '' };
 
 function readFilters(): Filters {
   const params = new URLSearchParams(location.search);
   return { service: params.get('service') ?? '', region: params.get('region') ?? '',
-    from: params.get('from') ?? '', to: params.get('to') ?? '', q: params.get('q') ?? '' };
+    from: params.get('from') ?? '', to: params.get('to') ?? '' };
 }
 
 function queryOf(filters: Filters) {
@@ -25,13 +25,8 @@ function queryOf(filters: Filters) {
 
 function App() {
   const [filters, setFilters] = useState(readFilters);
-  const [search, setSearch] = useState(filters.q);
   const [metric, setMetric] = useState<Metric>('errorRate');
   const range = useDateRange();
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSearch(filters.q.trim()), 300);
-    return () => window.clearTimeout(timer);
-  }, [filters.q]);
   useEffect(() => {
     const restore = () => setFilters(readFilters());
     window.addEventListener('popstate', restore);
@@ -45,12 +40,11 @@ function App() {
   }
 
   const select = (service: string) => change({ ...filters, service });
-  const query = queryOf({ ...filters, q: '' });
-  const tableQuery = queryOf({ ...filters, q: search });
+  const query = queryOf(filters);
   const alerts = useAlerts(query);
   const overview = useSummary(query);
   const trend = useTrend(query, metric);
-  const health = useServiceHealth(tableQuery);
+  const health = useServiceHealth(query);
   const notes = useDataIssues(query);
   const start = filters.from || range.data?.min;
   const end = filters.to || range.data?.max;

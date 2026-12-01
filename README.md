@@ -26,9 +26,11 @@ Open [the Vite dev server](http://localhost:5173). Run `dotnet test OpsDashboard
 
 ## Reading the dashboard
 
-The four KPIs compare the latest seven calendar days in the filtered data with up to 23 preceding days. Requests and cost use daily totals averaged over observed days. Error rate weights by requests, and p95 is the mean of available daily p95 measurements. The service table includes a 14-day error rate sparkline. Select a service in the table or an alert to focus the dashboard. The search field narrows the table. Filters are stored in the URL.
+By default, the four KPIs compare the latest seven calendar days in the filtered data with up to 23 preceding days. Requests and cost use daily totals averaged over observed days. Error rate weights by requests, and p95 is the mean of available daily p95 measurements. The service table defaults to a 14-day error rate sparkline. Select a service in the table or an alert to focus the dashboard. Filters are stored in the URL.
 
-| Alert | Threshold |
+Change the windows, alert thresholds, and service-relabel traffic bounds in the `Calculations` section of [appsettings.json](src/OpsDashboard.Api/appsettings.json). Settings are read at startup. For Cloud Run, set environment variables such as `Calculations__CurrentWindowDays` on the service to override individual values.
+
+| Alert | Default threshold |
 |---|---|
 | Worsening | Error rate above 1% and more than 2× baseline, or mean daily p95 more than 1.5× baseline |
 | May be down | A missing or zero-request day in the latest seven days |

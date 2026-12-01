@@ -16,7 +16,9 @@ else if (string.IsNullOrEmpty(builder.Configuration["urls"]))
 builder.Host.UseSerilog((_, log) => log.Enrich.FromLogContext()
     .MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", Serilog.Events.LogEventLevel.Warning)
     .WriteTo.Console(new JsonFormatter(renderMessage: true)));
-builder.Services.AddApplication().AddInfrastructure(builder.Configuration);
+var calculations = builder.Configuration.GetRequiredSection(CalculationSettings.SectionName).Get<CalculationSettings>()
+    ?? throw new InvalidOperationException("Calculation settings are missing.");
+builder.Services.AddApplication(calculations).AddInfrastructure(builder.Configuration);
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();

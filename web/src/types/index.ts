@@ -1,4 +1,4 @@
-export type Filters = { service: string; region: string; from: string; to: string; q: string };
+export type Filters = { service: string; region: string; from: string; to: string };
 export type DateRange = { min: string | null; max: string | null };
 export type Kpi = { current: number | null; baseline: number | null; deltaPct: number | null };
 export type Summary = {

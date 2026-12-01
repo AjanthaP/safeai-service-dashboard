@@ -1,4 +1,4 @@
-import { Search, SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import { useRegions, useServices } from '../hooks/useDashboard';
 import type { DateRange, Filters } from '../types';
 
@@ -23,9 +23,6 @@ export function FilterBar({ filters, range, update, reset }: {
       onChange={event => update('from', event.target.value)}/></label>
     <label>To<input type="date" value={filters.to || range?.max || ''} min={filters.from || range?.min || undefined}
       onChange={event => update('to', event.target.value)}/></label>
-    <label className="search">Search service health<span><Search size={16} aria-hidden="true"/>
-      <input type="search" placeholder="Service or region" value={filters.q} onChange={event => update('q', event.target.value)}/>
-    </span></label>
     <button className="reset" type="button" onClick={reset}>Reset</button>
     {(services.error || regions.error) && <p role="alert" className="filterError">{services.error ?? regions.error}</p>}
   </div>;

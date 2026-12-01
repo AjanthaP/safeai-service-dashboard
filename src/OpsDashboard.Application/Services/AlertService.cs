@@ -2,7 +2,7 @@ using static OpsDashboard.Application.UsageMetrics;
 
 namespace OpsDashboard.Application;
 
-public sealed class AlertService(IUsageRepository repository) : IAlertService
+public sealed class AlertService(IUsageRepository repository, CalculationSettings calculations) : IAlertService
 {
     #region Public Methods
     public async Task<Alert[]> Alerts(UsageFilter filter, CancellationToken token)
@@ -13,7 +13,8 @@ public sealed class AlertService(IUsageRepository repository) : IAlertService
         return rows.GroupBy(row => row.Service.Name).OrderBy(group => group.Key).SelectMany(group =>
         {
             var serviceRows = group.ToArray();
-            return AlertRules.Evaluate(group.Key, serviceRows, WindowStart(filter, rows, end.Value), end.Value, Compare(serviceRows, end));
+            var start = WindowStart(filter, rows, end.Value, calculations.CurrentWindowDays);
+            return AlertRules.Evaluate(group.Key, serviceRows, start, end.Value, Compare(serviceRows, end, calculations), calculations);
         }).ToArray();
     }
     #endregion

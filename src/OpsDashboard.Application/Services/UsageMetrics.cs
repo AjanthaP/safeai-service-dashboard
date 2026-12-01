@@ -9,14 +9,15 @@ internal static class UsageMetrics
     internal static DateOnly AtLeast(DateOnly first, DateOnly second) => first > second ? first : second;
     internal static DateOnly DaysBefore(DateOnly date, int count) =>
         DateOnly.FromDayNumber(Math.Max(0, date.DayNumber - count));
-    internal static DateOnly WindowStart(UsageFilter filter, UsageRecord[] rows, DateOnly end) =>
-        AtLeast(filter.From ?? rows.Min(row => row.Date), DaysBefore(end, 6));
+    internal static DateOnly WindowStart(UsageFilter filter, UsageRecord[] rows, DateOnly end, int windowDays) =>
+        AtLeast(filter.From ?? rows.Min(row => row.Date), DaysBefore(end, windowDays - 1));
 
-    internal static Summary Compare(UsageRecord[] rows, DateOnly? end)
+    internal static Summary Compare(UsageRecord[] rows, DateOnly? end, CalculationSettings calculations)
     {
-        var current = end is { } date ? rows.Where(row => row.Date >= DaysBefore(date, 6)).ToArray() : [];
-        var baseline = end is { } last ? rows.Where(row => row.Date < DaysBefore(last, 6) &&
-            row.Date >= DaysBefore(last, 29)).ToArray() : [];
+        var currentOffset = calculations.CurrentWindowDays - 1;
+        var current = end is { } date ? rows.Where(row => row.Date >= DaysBefore(date, currentOffset)).ToArray() : [];
+        var baseline = end is { } last ? rows.Where(row => row.Date < DaysBefore(last, currentOffset) &&
+            row.Date >= DaysBefore(last, currentOffset + calculations.BaselineWindowDays)).ToArray() : [];
         Kpi CompareMetric(Metric metric) => Kpi.Compare(Value(current, metric), Value(baseline, metric));
         return new(CompareMetric(Metric.Requests), CompareMetric(Metric.ErrorRate),
             CompareMetric(Metric.P95), CompareMetric(Metric.Cost));
