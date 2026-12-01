@@ -1,0 +1,8 @@
+bin/
+obj/
+node_modules/
+*.db*
+.env
+src/OpsDashboard.Api/wwwroot/
+.vs/
+.build-cache/
